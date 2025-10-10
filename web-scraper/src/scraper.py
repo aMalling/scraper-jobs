@@ -45,5 +45,25 @@ def main(url):
         print()
 
 if __name__ == "__main__":
-    url = 'https://www.jobindex.dk/jobsoegning/danmark?q=python'
+    url = 'https://www.jobindex.dk/jobsoegning/danmark?q=c#'
     main(url)
+
+
+
+    # notes to features. clean text, get links to the whole job add. in time scrape that too.
+    # save to json file or a db
+    # make it run as a cron job.
+    # get an id for the add from the url of the link to the add.
+    # use the id to avoid duplicates.
+    # get the date of the add.
+    # get the company name.
+    # get the location of the job.
+    # get the job title.
+
+    # maybe make a web interface to view the jobs.
+    # another scrape ideer is to get the jobs from linkedin.
+    # use the linkedin API if possible.
+    # 
+    # a complelty different idea is to scrape shoes from different shoe stores as a price agent then let me know when the price drops.
+    # make a database of the shoe prices over time
+    

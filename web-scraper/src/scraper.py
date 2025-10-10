@@ -1,25 +1,49 @@
-import requests
+from playwright.sync_api import sync_playwright
 from bs4 import BeautifulSoup
 
 def fetch_page(url):
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3'
-    }
-    response = requests.get(url, headers=headers)
-    response.raise_for_status()  # Raise an error for bad responses
-    return response.text
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        page.goto(url)
+        
+        # Wait for job listings to load
+        page.wait_for_selector('.PaidJob', timeout=10000)
+        
+        # Get the page content after JavaScript has loaded
+        html = page.content()
+        browser.close()
+        
+        return html
 
 def extract_data(html):
     soup = BeautifulSoup(html, 'html.parser')
-    # Example: Extracting all the titles from a webpage
-    titles = soup.find_all('h1')
-    return [title.get_text() for title in titles]
+    
+    # Extract all job listings with class="PaidJob"
+    paid_jobs = soup.find_all('div', class_='PaidJob')
+    print(f"Found {len(paid_jobs)} paid job listings")
+    
+    job_data = []
+    for job in paid_jobs:
+        job_info = {
+            'html': str(job),
+            'text': job.get_text(strip=True)
+        }
+        job_data.append(job_info)
+    
+    return job_data
 
 def main(url):
     html = fetch_page(url)
-    data = extract_data(html)
-    print(data)
+    jobs = extract_data(html)
+    
+    print(f"Found {len(jobs)} job listings\n")
+    
+    for i, job in enumerate(jobs, 1):
+        print(f"--- Job {i} ---")
+        print(job['text'][:1000] + '...')  # Print first 1000 characters
+        print()
 
 if __name__ == "__main__":
-    url = 'https://www.jobindex.dk/jobsoegning/danmark?q=python'  # Replace with the target URL
+    url = 'https://www.jobindex.dk/jobsoegning/danmark?q=python'
     main(url)

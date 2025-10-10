@@ -21,5 +21,5 @@ def main(url):
     print(data)
 
 if __name__ == "__main__":
-    url = 'https://example.com'  # Replace with the target URL
+    url = 'https://www.jobindex.dk/jobsoegning/danmark?q=python'  # Replace with the target URL
     main(url)

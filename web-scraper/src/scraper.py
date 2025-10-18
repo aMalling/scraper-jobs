@@ -1,60 +1,187 @@
 from playwright.sync_api import sync_playwright
 from bs4 import BeautifulSoup
+import sys
+import time
+import threading
+import json
+
+searchKeyWord = "python"
+searchLocation = "danmark"
+
+class Loader:
+    def __init__(self, message="Loading"):
+        self.message = message
+        self.running = False
+        self.thread = None
+    
+    def animate(self):
+        chars = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+        idx = 0
+        while self.running:
+            sys.stdout.write(f'\r{self.message} {chars[idx % len(chars)]}')
+            sys.stdout.flush()
+            idx += 1
+            time.sleep(0.1)
+    
+    def start(self):
+        self.running = True
+        self.thread = threading.Thread(target=self.animate)
+        self.thread.start()
+    
+    def stop(self):
+        self.running = False
+        if self.thread:
+            self.thread.join()
+        sys.stdout.write('\r' + ' ' * (len(self.message) + 10) + '\r')
+        sys.stdout.flush()
 
 def fetch_page(url):
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.goto(url)
-        
-        # Wait for job listings to load
-        page.wait_for_selector('.PaidJob', timeout=10000)
-        
-        # Get the page content after JavaScript has loaded
-        html = page.content()
-        browser.close()
-        
-        return html
+    loader = Loader("Fetching page")
+    loader.start()
+    
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.goto(url)
+            
+            # Wait for job listings to load
+            page.wait_for_selector('.PaidJob', timeout=10000)
+            
+            # Get the page content after JavaScript has loaded
+            html = page.content()
+            browser.close()
+            
+            return html
+    finally:
+        loader.stop()
 
-def extract_data(html):
-    soup = BeautifulSoup(html, 'html.parser')
+def extract_job_data(job_element):
+    """Extract comprehensive job data from PaidJob element"""
     
-    # Extract all job listings with class="PaidJob"
-    paid_jobs = soup.find_all('div', class_='PaidJob')
-    print(f"Found {len(paid_jobs)} paid job listings")
+    job_data = {
+        # Basic info
+        'job_id': job_element.get('data-tid'),
+        'job_title': None,
+        'company_name': None,
+        'location': None,
+        
+        # URLs
+        'job_url': None,
+        'company_url': None,
+        
+        # Date
+        'published_date': None,
+        
+        # Description
+        'description': None,
+        
+        # Ratings
+        'rating_stars': 0,
+        'rating_count': None,
+        
+        # Features
+        'has_quickapply': False,
+        'is_paid_job': 'PaidJob' in job_element.get('class', []),
+    }
     
-    job_data = []
-    for job in paid_jobs:
-        job_info = {
-            'html': str(job),
-            'text': job.get_text(strip=True)
-        }
-        job_data.append(job_info)
+    # Extract job title
+    title_elem = job_element.select_one('h4 a')
+    if title_elem:
+        job_data['job_title'] = title_elem.get_text(strip=True)
+        job_data['job_url'] = title_elem.get('href')
+    
+    # Extract company name
+    company_elem = job_element.select_one('.jix-toolbar-top__company a')
+    if company_elem:
+        job_data['company_name'] = company_elem.get_text(strip=True)
+        job_data['company_url'] = company_elem.get('href')
+    
+    # Extract location
+    location_elem = job_element.select_one('.jix_robotjob--area')
+    if location_elem:
+        job_data['location'] = location_elem.get_text(strip=True)
+    
+    # Extract published date
+    time_elem = job_element.select_one('time')
+    if time_elem:
+        job_data['published_date'] = time_elem.get('datetime')
+    
+    # Extract description
+    paragraphs = job_element.select('p')
+    if paragraphs:
+        job_data['description'] = ' '.join([p.get_text(strip=True) for p in paragraphs])
+    
+    # Extract ratings
+    rating_stars = job_element.select('.svg-rating-selected')
+    job_data['rating_stars'] = len(rating_stars)
+    
+    rating_count_elem = job_element.select_one('.jix-toolbar__rating-count')
+    if rating_count_elem:
+        job_data['rating_count'] = rating_count_elem.get_text(strip=True)
+    
+    # Check for QuickApply
+    job_data['has_quickapply'] = bool(job_element.select_one('.jobad-element-quickapply'))
     
     return job_data
 
+def extract_data(html):
+    loader = Loader("Extracting job listings")
+    loader.start()
+    
+    try:
+        soup = BeautifulSoup(html, 'html.parser')
+        
+        # Extract all job listings with class="PaidJob"
+        paid_jobs = soup.find_all('div', class_='PaidJob')
+        
+        job_data = []
+        for job in paid_jobs:
+            job_info = extract_job_data(job)
+            job_data.append(job_info)
+        
+        return job_data
+    finally:
+        loader.stop()
+        print(f"✓ Found {len(job_data)} paid job listings\n")
+
 def main(url):
+    print(f"Searching for '{searchKeyWord}' jobs in {searchLocation}...\n")
+    
     html = fetch_page(url)
     jobs = extract_data(html)
     
-    print(f"Found {len(jobs)} job listings\n")
-    
+    # Print summary
     for i, job in enumerate(jobs, 1):
         print(f"--- Job {i} ---")
-        print(job['text'][:1000] + '...')  # Print first 1000 characters
+        print(f"Title: {job['job_title']}")
+        print(f"Company: {job['company_name']}")
+        print(f"Location: {job['location']}")
+        print(f"Published: {job['published_date']}")
+        print(f"Job ID: {job['job_id']}")
+        print(f"Rating: {'⭐' * job['rating_stars']} ({job['rating_count']})")
+        print(f"QuickApply: {'Yes' if job['has_quickapply'] else 'No'}")
+        print(f"URL: {job['job_url']}")
+        print(f"Description: {job['description'][:200]}..." if job['description'] else "No description")
         print()
+    
+    # Save to JSON file
+    output_file = f"jobs_{searchKeyWord}_{searchLocation}_{int(time.time())}.json"
+    with open(output_file, 'w', encoding='utf-8') as f:
+        json.dump(jobs, f, indent=2, ensure_ascii=False)
+    
+    print(f"✓ Saved {len(jobs)} jobs to {output_file}")
 
 if __name__ == "__main__":
-    url = 'https://www.jobindex.dk/jobsoegning/danmark?q=c#'
+    url = f'https://www.jobindex.dk/jobsoegning/{searchLocation}?q={searchKeyWord}'
     main(url)
 
 
 
     # notes to features. clean text, get links to the whole job add. in time scrape that too.
     # save to json file or a db
-    # make it run as a cron job.
+    # make it run as a cron job.s
     # get an id for the add from the url of the link to the add.
-    # use the id to avoid duplicates.
     # get the date of the add.
     # get the company name.
     # get the location of the job.
@@ -66,4 +193,4 @@ if __name__ == "__main__":
     # 
     # a complelty different idea is to scrape shoes from different shoe stores as a price agent then let me know when the price drops.
     # make a database of the shoe prices over time
-    
+

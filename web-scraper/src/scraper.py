@@ -8,7 +8,8 @@ import csv
 import os
 from urllib.parse import urljoin
 
-searchKeyWord = "python"
+# searchKeyWordList = ("python", "php", "C#", ".net", "javascript", "vue", "react", "angular", "next", "nuxt")
+searchKeyWord = "PHP"
 searchLocation = "danmark"
 BASE_URL = "https://www.jobindex.dk"
 MAX_PAGES = 100  # Number of pagination pages to scrape
@@ -444,28 +445,24 @@ if __name__ == "__main__":
     
     main(base_url, scrape_full_details=scrape_full_details, max_pages=MAX_PAGES)
 
+
+    # bugs to fix: C# is not a valid keyword because # is a special character in URLs.
+    
     # TODO:
-    # make the part where it scrapes the real add a toggle 
-    # untoggle it and contiue the development without the whole text
-    # save it to a db either local or online, 
+
+    # make them save in the same csv file.
+    # refactor the app
+    # maybe make it more efficient posibly by only scraping when there is new jobs, so make a check i first page is only duplicates then it goes to the next keyword.
     # make some kinde of ui to browse the data
+    # make it a crudapp that allows create, read, update, delete of job entries, and may run the scraper
+    # and config it too.
+    # 
     # make it a cronjob. 
     # make it run on a list of keywords. only add new ids to the db. 
         # figure out if they ever change.
-        # 
     # the user story is to make it easy to see when there is new and exciting jobs
         # a long perspective could be to make it very easy to apply for alots of jobs
 
-    # notes to features. clean text, get links to the whole job add. in time scrape that too.
-    # save to json file or a db
-    # make it run as a cron job.s
-    # get an id for the add from the url of the link to the add.
-    # get the date of the add.
-    # get the company name.
-    # get the location of the job.
-    # get the job title.
-
-    # maybe make a web interface to view the jobs.
     # another scrape ideer is to get the jobs from linkedin.
     # use the linkedin API if possible.
     # 

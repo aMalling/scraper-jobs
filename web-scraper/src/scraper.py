@@ -3,8 +3,9 @@ from bs4 import BeautifulSoup
 import sys
 import time
 import threading
-import json
 import re
+import csv
+import os
 from urllib.parse import urljoin
 
 searchKeyWord = "python"
@@ -293,7 +294,90 @@ def extract_data(html, scrape_full_details=True):
     finally:
         pass
 
-def main(url, scrape_full_details=True):
+def load_existing_jobs(csv_file):
+    """Load existing jobs from CSV to check for duplicates"""
+    existing_jobs = set()
+    
+    if not os.path.exists(csv_file):
+        return existing_jobs
+    
+    try:
+        with open(csv_file, 'r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                # Create a unique key from title, company, published_date, and description
+                key = (
+                    row.get('job_title', ''),
+                    row.get('company_name', ''),
+                    row.get('published_date', ''),
+                    row.get('description', '')[:200]  # First 200 chars of description
+                )
+                existing_jobs.add(key)
+    except Exception as e:
+        print(f"Warning: Could not load existing jobs: {e}")
+    
+    return existing_jobs
+
+def save_jobs_to_csv(jobs, csv_file):
+    """Save jobs to CSV file, skipping duplicates"""
+    
+    # Load existing jobs to check for duplicates
+    existing_jobs = load_existing_jobs(csv_file)
+    
+    # Check if file exists to determine if we need to write headers
+    file_exists = os.path.exists(csv_file)
+    
+    # Filter out duplicates
+    new_jobs = []
+    duplicate_count = 0
+    
+    for job in jobs:
+        key = (
+            job.get('job_title', ''),
+            job.get('company_name', ''),
+            job.get('published_date', ''),
+            job.get('description', '')[:200]
+        )
+        
+        if key not in existing_jobs:
+            new_jobs.append(job)
+            existing_jobs.add(key)  # Add to set to avoid duplicates within the same batch
+        else:
+            duplicate_count += 1
+    
+    if not new_jobs:
+        print(f"\n✓ No new jobs to save (found {duplicate_count} duplicates)")
+        return 0
+    
+    # Define CSV fieldnames
+    fieldnames = [
+        'job_id', 'job_title', 'company_name', 'location', 
+        'job_url', 'company_url', 'published_date', 
+        'description', 'full_description', 'requirements', 
+        'benefits', 'contact_info', 'salary_info',
+        'rating_stars', 'rating_count', 
+        'has_quickapply', 'is_paid_job'
+    ]
+    
+    # Append to CSV file
+    with open(csv_file, 'a', newline='', encoding='utf-8') as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        
+        # Write header only if file is new
+        if not file_exists:
+            writer.writeheader()
+        
+        # Write new jobs
+        for job in new_jobs:
+            writer.writerow(job)
+    
+    print(f"\n✓ Saved {len(new_jobs)} new jobs to {csv_file}")
+    if duplicate_count > 0:
+        print(f"  (Skipped {duplicate_count} duplicates)")
+    
+    return len(new_jobs)
+
+def main(url, scrape_full_details):
     print(f"Searching for '{searchKeyWord}' jobs in {searchLocation}...\n")
     
     html = fetch_page(url)
@@ -317,25 +401,27 @@ def main(url, scrape_full_details=True):
             print(f"Description: {job['description'][:300]}..." if job['description'] else "No description")
         print()
     
-    # Save to JSON file
-    output_file = f"jobs_{searchKeyWord}_{searchLocation}_{int(time.time())}.json"
-    with open(output_file, 'w', encoding='utf-8') as f:
-        json.dump(jobs, f, indent=2, ensure_ascii=False)
-    
-    print(f"✓ Saved {len(jobs)} jobs to {output_file}")
+    # Save to CSV file with duplicate detection
+    csv_file = f"jobs_{searchKeyWord}_{searchLocation}.csv"
+    save_jobs_to_csv(jobs, csv_file)
 
 if __name__ == "__main__":
-    url = f'https://www.jobindex.dk/jobsoegning/{searchLocation}?q={searchKeyWord}'
+    url = f'https://www.jobindex.dk/jobsoegning/{searchLocation}?q={searchKeyWord}&sort=date'
     
     # Set scrape_full_details=False if you only want listing data
-    main(url, scrape_full_details=True)
-
+    main(url, scrape_full_details=False)
 
     # TODO:
-    # fix the id to be taken from the url from the title link.
-    # add that url to the data. 
-    # scrape the job add page for more data expecially the whole text.
-
+    # make the part where it scrapes the real add a toggle 
+    # untoggle it and contiue the development without the whole text
+    # save it to a db either local or online, 
+    # make some kinde of ui to browse the data
+    # make it a cronjob. 
+    # make it run on a list of keywords. only add new ids to the db. 
+        # figure out if they ever change.
+        # 
+    # the user story is to make it easy to see when there is new and exciting jobs
+        # a long perspective could be to make it very easy to apply for alots of jobs
 
     # notes to features. clean text, get links to the whole job add. in time scrape that too.
     # save to json file or a db

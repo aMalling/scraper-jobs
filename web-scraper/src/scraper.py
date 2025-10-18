@@ -11,6 +11,7 @@ from urllib.parse import urljoin
 searchKeyWord = "python"
 searchLocation = "danmark"
 BASE_URL = "https://www.jobindex.dk"
+MAX_PAGES = 5  # Number of pagination pages to scrape
 
 class Loader:
     def __init__(self, message="Loading"):
@@ -377,14 +378,49 @@ def save_jobs_to_csv(jobs, csv_file):
     
     return len(new_jobs)
 
-def main(url, scrape_full_details):
-    print(f"Searching for '{searchKeyWord}' jobs in {searchLocation}...\n")
+def main(base_url, scrape_full_details, max_pages=MAX_PAGES):
+    print(f"Searching for '{searchKeyWord}' jobs in {searchLocation}...")
+    print(f"Scraping up to {max_pages} pages\n")
     
-    html = fetch_page(url)
-    jobs = extract_data(html, scrape_full_details=scrape_full_details)
+    all_jobs = []
+    
+    # Loop through pagination pages
+    for page_num in range(1, max_pages + 1):
+        # Construct URL with page parameter
+        if page_num == 1:
+            url = base_url
+        else:
+            # JobIndex uses &page=X for pagination
+            separator = '&' if '?' in base_url else '?'
+            url = f"{base_url}{separator}page={page_num}"
+        
+        print(f"\n--- Scraping page {page_num}/{max_pages} ---")
+        print(f"URL: {url}\n")
+        
+        try:
+            html = fetch_page(url)
+            jobs = extract_data(html, scrape_full_details=scrape_full_details)
+            
+            if not jobs:
+                print(f"No jobs found on page {page_num}. Stopping pagination.")
+                break
+            
+            all_jobs.extend(jobs)
+            
+            # Add a delay between pages to be polite
+            if page_num < max_pages:
+                time.sleep(2)
+                
+        except Exception as e:
+            print(f"Error scraping page {page_num}: {e}")
+            break
+    
+    print(f"\n{'='*60}")
+    print(f"Total jobs scraped from {page_num} page(s): {len(all_jobs)}")
+    print(f"{'='*60}\n")
     
     # Print summary
-    for i, job in enumerate(jobs, 1):
+    for i, job in enumerate(all_jobs, 1):
         print(f"--- Job {i} ---")
         print(f"Job ID: {job['job_id']}")
         print(f"Title: {job['job_title']}")
@@ -403,13 +439,16 @@ def main(url, scrape_full_details):
     
     # Save to CSV file with duplicate detection
     csv_file = f"jobs_{searchKeyWord}_{searchLocation}.csv"
-    save_jobs_to_csv(jobs, csv_file)
+    save_jobs_to_csv(all_jobs, csv_file)
 
 if __name__ == "__main__":
-    url = f'https://www.jobindex.dk/jobsoegning/{searchLocation}?q={searchKeyWord}&sort=date'
+    base_url = f'https://www.jobindex.dk/jobsoegning/{searchLocation}?q={searchKeyWord}&sort=date'
     
-    # Set scrape_full_details=False if you only want listing data
-    main(url, scrape_full_details=False)
+    # Configuration
+    scrape_full_details = False  # Set to True to scrape individual job pages
+    max_pages = 5  # Change this to scrape more or fewer pages
+    
+    main(base_url, scrape_full_details=scrape_full_details, max_pages=max_pages)
 
     # TODO:
     # make the part where it scrapes the real add a toggle 

@@ -11,7 +11,7 @@ from urllib.parse import urljoin
 searchKeyWord = "python"
 searchLocation = "danmark"
 BASE_URL = "https://www.jobindex.dk"
-MAX_PAGES = 5  # Number of pagination pages to scrape
+MAX_PAGES = 100  # Number of pagination pages to scrape
 
 class Loader:
     def __init__(self, message="Loading"):
@@ -66,13 +66,8 @@ def extract_job_id_from_url(url):
     if not url:
         return None
     
-    # Match pattern like /jobannonce/123456 or /job/123456/
-    match = re.search(r'/(?:jobannonce|job)/(\d+)', url)
-    if match:
-        return match.group(1)
-    
-    # Fallback: try to find any number in the URL
-    match = re.search(r'(\d{6,})', url)
+    # Match pattern like /jobannonce/h123456 or /job/h123456/
+    match = re.search(r'/(?:jobannonce)/h(\d+)', url)
     if match:
         return match.group(1)
     
@@ -378,7 +373,7 @@ def save_jobs_to_csv(jobs, csv_file):
     
     return len(new_jobs)
 
-def main(base_url, scrape_full_details, max_pages=MAX_PAGES):
+def main(base_url, scrape_full_details, max_pages):
     print(f"Searching for '{searchKeyWord}' jobs in {searchLocation}...")
     print(f"Scraping up to {max_pages} pages\n")
     
@@ -446,9 +441,8 @@ if __name__ == "__main__":
     
     # Configuration
     scrape_full_details = False  # Set to True to scrape individual job pages
-    max_pages = 5  # Change this to scrape more or fewer pages
     
-    main(base_url, scrape_full_details=scrape_full_details, max_pages=max_pages)
+    main(base_url, scrape_full_details=scrape_full_details, max_pages=MAX_PAGES)
 
     # TODO:
     # make the part where it scrapes the real add a toggle 

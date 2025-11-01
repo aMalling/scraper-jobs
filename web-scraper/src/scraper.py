@@ -51,8 +51,8 @@ def fetch_page(url):
             page = browser.new_page()
             page.goto(url)
             
-            # Wait for job listings to load
-            page.wait_for_selector('.PaidJob', timeout=10000)
+            # Wait for job listings to load - using jobsearch-result instead of PaidJob
+            page.wait_for_selector('.jobsearch-result', timeout=10000)
             
             # Get the page content after JavaScript has loaded
             html = page.content()
@@ -172,7 +172,10 @@ def scrape_job_details(job_url):
         return {}
 
 def extract_job_data(job_element):
-    """Extract comprehensive job data from PaidJob element"""
+    """Extract comprehensive job data from jobsearch-result element"""
+    
+    # Check if this is a paid job or organic job
+    is_paid = bool(job_element.select_one('.PaidJob'))
     
     job_data = {
         # Basic info
@@ -202,7 +205,7 @@ def extract_job_data(job_element):
         
         # Features
         'has_quickapply': False,
-        'is_paid_job': 'PaidJob' in job_element.get('class', []),
+        'is_paid_job': is_paid,
     }
     
     # Extract job title and URL
@@ -259,16 +262,16 @@ def extract_data(html, scrape_full_details=True):
     try:
         soup = BeautifulSoup(html, 'html.parser')
         
-        # Extract all job listings with class="PaidJob"
-        paid_jobs = soup.find_all('div', class_='PaidJob')
+        # Extract all job listings with class="jobsearch-result" to get both paid and organic jobs
+        all_jobs = soup.find_all('div', class_='jobsearch-result')
         
         job_data = []
-        for job in paid_jobs:
+        for job in all_jobs:
             job_info = extract_job_data(job)
             job_data.append(job_info)
         
         loader.stop()
-        print(f"✓ Found {len(job_data)} paid job listings\n")
+        print(f"✓ Found {len(job_data)} job listings\n")
         
         # Optionally scrape full details from each job page
         if scrape_full_details and job_data:

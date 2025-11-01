@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Scraper - Browse Jobs</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow">
+            <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+                <h1 class="text-3xl font-bold text-gray-900">Job Listings</h1>
+                <p class="mt-1 text-sm text-gray-600">Browse and filter scraped job postings from JobIndex</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+            <!-- Stats -->
+            <div class="bg-white overflow-hidden shadow rounded-lg mb-6">
+                <div class="px-4 py-5 sm:p-6">
+                    <dl class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                        <div>
+                            <dt class="text-sm font-medium text-gray-500 truncate">Total Jobs</dt>
+                            <dd class="mt-1 text-3xl font-semibold text-gray-900">{{ total_jobs }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-sm font-medium text-gray-500 truncate">Filtered Results</dt>
+                            <dd class="mt-1 text-3xl font-semibold text-blue-600">{{ filtered_jobs }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-sm font-medium text-gray-500 truncate">Keywords</dt>
+                            <dd class="mt-1 text-3xl font-semibold text-gray-900">{{ keywords|length }}</dd>
+                        </div>
+                    </dl>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="bg-white shadow rounded-lg mb-6">
+                <div class="px-4 py-5 sm:p-6">
+                    <h2 class="text-lg font-medium text-gray-900 mb-4">Filters</h2>
+                    <form method="get" action="" class="space-y-4">
+                        <!-- Search -->
+                        <div>
+                            <label for="search" class="block text-sm font-medium text-gray-700">Search</label>
+                            <input type="text" 
+                                   name="search" 
+                                   id="search" 
+                                   value="{{ filters.search }}"
+                                   placeholder="Search titles, companies, locations..."
+                                   class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-4 py-2 border">
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <!-- Keyword Filter -->
+                            <div>
+                                <label for="keyword" class="block text-sm font-medium text-gray-700">Keyword</label>
+                                <select name="keyword" 
+                                        id="keyword"
+                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-4 py-2 border">
+                                    <option value="all" {% if filters.keyword == 'all' %}selected{% endif %}>All Keywords</option>
+                                    {% for kw in keywords %}
+                                    <option value="{{ kw }}" {% if filters.keyword == kw %}selected{% endif %}>{{ kw|upper }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <!-- Location Filter -->
+                            <div>
+                                <label for="location" class="block text-sm font-medium text-gray-700">Location</label>
+                                <input type="text" 
+                                       name="location" 
+                                       id="location"
+                                       value="{{ filters.location }}"
+                                       placeholder="e.g., København"
+                                       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-4 py-2 border">
+                            </div>
+
+                            <!-- Company Filter -->
+                            <div>
+                                <label for="company" class="block text-sm font-medium text-gray-700">Company</label>
+                                <input type="text" 
+                                       name="company" 
+                                       id="company"
+                                       value="{{ filters.company }}"
+                                       placeholder="Company name"
+                                       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-4 py-2 border">
+                            </div>
+
+                            <!-- Job Type Filter -->
+                            <div>
+                                <label for="job_type" class="block text-sm font-medium text-gray-700">Job Type</label>
+                                <select name="job_type" 
+                                        id="job_type"
+                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-4 py-2 border">
+                                    <option value="all" {% if filters.job_type == 'all' %}selected{% endif %}>All Types</option>
+                                    <option value="paid" {% if filters.job_type == 'paid' %}selected{% endif %}>Paid/Sponsored</option>
+                                    <option value="organic" {% if filters.job_type == 'organic' %}selected{% endif %}>Organic</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Date Range -->
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="date_from" class="block text-sm font-medium text-gray-700">Date From</label>
+                                <input type="date" 
+                                       name="date_from" 
+                                       id="date_from"
+                                       value="{{ filters.date_from }}"
+                                       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-4 py-2 border">
+                            </div>
+                            <div>
+                                <label for="date_to" class="block text-sm font-medium text-gray-700">Date To</label>
+                                <input type="date" 
+                                       name="date_to" 
+                                       id="date_to"
+                                       value="{{ filters.date_to }}"
+                                       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-4 py-2 border">
+                            </div>
+                        </div>
+
+                        <!-- Buttons -->
+                        <div class="flex gap-3">
+                            <button type="submit" 
+                                    class="inline-flex justify-center rounded-md border border-transparent bg-blue-600 py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                                Apply Filters
+                            </button>
+                            <a href="?" 
+                               class="inline-flex justify-center rounded-md border border-gray-300 bg-white py-2 px-4 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                                Clear Filters
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Job Listings Table -->
+            <div class="bg-white shadow rounded-lg overflow-hidden">
+                <div class="px-4 py-5 sm:p-6">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        <a href="?sort=keyword&order={% if sort_by == 'keyword' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
+                                           class="group inline-flex hover:text-gray-900">
+                                            Keyword
+                                            {% if sort_by == 'keyword' %}
+                                                <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
+                                            {% endif %}
+                                        </a>
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Job Title
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        <a href="?sort=company&order={% if sort_by == 'company' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
+                                           class="group inline-flex hover:text-gray-900">
+                                            Company
+                                            {% if sort_by == 'company' %}
+                                                <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
+                                            {% endif %}
+                                        </a>
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        <a href="?sort=location&order={% if sort_by == 'location' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
+                                           class="group inline-flex hover:text-gray-900">
+                                            Location
+                                            {% if sort_by == 'location' %}
+                                                <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
+                                            {% endif %}
+                                        </a>
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        <a href="?sort=date&order={% if sort_by == 'date' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
+                                           class="group inline-flex hover:text-gray-900">
+                                            Published
+                                            {% if sort_by == 'date' %}
+                                                <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
+                                            {% endif %}
+                                        </a>
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Type
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                {% for job in jobs %}
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                            {{ job.keyword|upper }}
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="text-sm">
+                                            {% if job.job_url %}
+                                            <a href="{{ job.job_url }}" 
+                                               target="_blank"
+                                               class="font-medium text-blue-600 hover:text-blue-800 hover:underline">
+                                                {{ job.job_title }}
+                                            </a>
+                                            {% else %}
+                                            <span class="font-medium text-gray-900">{{ job.job_title }}</span>
+                                            {% endif %}
+                                            {% if job.description %}
+                                            <p class="mt-1 text-xs text-gray-500 line-clamp-2">{{ job.description|truncatewords:20 }}</p>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm text-gray-900">{{ job.company_name }}</div>
+                                        {% if job.rating_count %}
+                                        <div class="text-xs text-gray-500">⭐ {{ job.rating_count }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        {{ job.location }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        {{ job.published_date }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        {% if job.is_paid_job %}
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                            Paid
+                                        </span>
+                                        {% else %}
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                            Organic
+                                        </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                                        <div class="text-lg">No jobs found matching your filters.</div>
+                                        <div class="mt-2">
+                                            <a href="?" class="text-blue-600 hover:text-blue-800">Clear all filters</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="mt-12 bg-white border-t border-gray-200">
+            <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+                <p class="text-center text-sm text-gray-500">
+                    Job Scraper - Data from {{ keywords|length }} keyword{% if keywords|length != 1 %}s{% endif %}
+                </p>
+            </div>
+        </footer>
+    </div>
+</body>
+</html>

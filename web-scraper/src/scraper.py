@@ -9,7 +9,7 @@ import os
 from urllib.parse import urljoin
 
 # searchKeyWordList = ("python", "php", "C#", ".net", "javascript", "vue", "react", "angular", "next", "nuxt")
-searchKeyWord = "PHP"
+searchKeyWord = "python"
 searchLocation = "danmark"
 BASE_URL = "https://www.jobindex.dk"
 MAX_PAGES = 100  # Number of pagination pages to scrape

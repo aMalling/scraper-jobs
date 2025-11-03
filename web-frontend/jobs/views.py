@@ -47,7 +47,9 @@ def load_jobs_from_csv():
                     'rating_count': row.get('rating_count', ''),
                     'has_quickapply': row.get('has_quickapply', 'False') == 'True',
                     'is_paid_job': row.get('is_paid_job', 'False') == 'True',
-                    'status': row.get('status', ''),  # Applied, Interested, or empty
+                    'status': row.get('status', ''),  # Can be comma-separated: "Applied,Interested"
+                    'is_applied': 'Applied' in row.get('status', ''),
+                    'is_interested': 'Interested' in row.get('status', ''),
                     'deleted': row.get('deleted', 'False') == 'True',  # Soft delete flag
                     'csv_source': csv_file.name,  # Track which file this job came from
                     # Create a unique identifier for jobs without job_id
@@ -104,8 +106,10 @@ def filter_jobs(jobs, filters):
     if filters.get('status') and filters['status'] != 'all':
         if filters['status'] == 'none':
             filtered = [job for job in filtered if not job['status']]
-        else:
-            filtered = [job for job in filtered if job['status'] == filters['status']]
+        elif filters['status'] == 'Applied':
+            filtered = [job for job in filtered if job['is_applied']]
+        elif filters['status'] == 'Interested':
+            filtered = [job for job in filtered if job['is_interested']]
     
     # Filter by date range
     if filters.get('date_from'):
@@ -193,14 +197,14 @@ def job_list(request):
 
 @require_http_methods(["POST"])
 def update_job_status(request):
-    """Update job status (Applied/Interested) in CSV file"""
+    """Toggle job status (Applied/Interested) in CSV file - supports multiple statuses"""
     
     unique_key = request.POST.get('unique_key')
-    status = request.POST.get('status')
+    status_to_toggle = request.POST.get('status')  # 'Applied' or 'Interested'
     csv_filename = request.POST.get('csv_file')
     
     # Debug logging
-    print(f"Received request - unique_key: {unique_key}, status: {status}, csv_file: {csv_filename}")
+    print(f"Received request - unique_key: {unique_key}, toggle_status: {status_to_toggle}, csv_file: {csv_filename}")
     
     if not unique_key or csv_filename is None:
         return JsonResponse({'error': 'Missing required parameters', 'details': f'unique_key={unique_key}, csv_file={csv_filename}'}, status=400)
@@ -222,6 +226,7 @@ def update_job_status(request):
     rows = []
     fieldnames = []
     updated = False
+    new_status = ''
     
     try:
         with open(csv_path, 'r', encoding='utf-8') as f:
@@ -238,9 +243,22 @@ def update_job_status(request):
                 
                 # Update status for matching job
                 if row_key == unique_key:
-                    row['status'] = status
+                    current_status = row.get('status', '')
+                    statuses = [s.strip() for s in current_status.split(',') if s.strip()]
+                    
+                    # Toggle the status
+                    if status_to_toggle in statuses:
+                        # Remove it
+                        statuses.remove(status_to_toggle)
+                    elif status_to_toggle:
+                        # Add it
+                        statuses.append(status_to_toggle)
+                    
+                    # Join back into comma-separated string
+                    new_status = ','.join(statuses)
+                    row['status'] = new_status
                     updated = True
-                    print(f"Updated job '{title}' at {company} to status: {status}")
+                    print(f"Updated job '{title}' at {company} to status: {new_status}")
                 # Ensure all rows have status field
                 elif 'status' not in row:
                     row['status'] = ''
@@ -256,7 +274,7 @@ def update_job_status(request):
             writer.writerows(rows)
         
         print(f"Successfully saved to CSV")
-        return JsonResponse({'success': True, 'status': status})
+        return JsonResponse({'success': True, 'status': new_status})
     
     except Exception as e:
         print(f"Error: {str(e)}")

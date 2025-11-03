@@ -360,7 +360,7 @@ def save_jobs_to_csv(jobs, csv_file):
         'description', 'full_description', 'requirements', 
         'benefits', 'contact_info', 'salary_info',
         'rating_stars', 'rating_count', 
-        'has_quickapply', 'is_paid_job', 'search_keyword', 'status'
+        'has_quickapply', 'is_paid_job', 'search_keyword', 'status', 'deleted'
     ]
     
     # Append to CSV file

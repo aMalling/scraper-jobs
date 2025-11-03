@@ -124,6 +124,19 @@
                             </div>
                         </div>
 
+                        <!-- Show Deleted Toggle -->
+                        <div class="flex items-center">
+                            <input type="checkbox" 
+                                   name="show_deleted" 
+                                   id="show_deleted"
+                                   value="true"
+                                   {% if filters.show_deleted %}checked{% endif %}
+                                   class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                            <label for="show_deleted" class="ml-2 block text-sm text-gray-700">
+                                Show deleted jobs
+                            </label>
+                        </div>
+
                         <!-- Buttons -->
                         <div class="flex gap-3">
                             <button type="submit" 
@@ -184,14 +197,17 @@
                                         {% endif %}
                                     </a>
                                 </th>
-                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider border-r border-gray-300">
                                     Status
+                                </th>
+                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                                    Actions
                                 </th>
                             </tr>
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200">
                             {% for job in jobs %}
-                            <tr class="hover:bg-blue-50 transition-colors {% cycle 'bg-white' 'bg-gray-50' %}">
+                            <tr class="hover:bg-blue-50 transition-colors {% cycle 'bg-white' 'bg-gray-50' %} {% if job.deleted %}opacity-50{% endif %}">
                                 <td class="px-3 py-2 whitespace-nowrap border-r border-gray-200">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
                                         {{ job.keyword|upper }}
@@ -246,10 +262,25 @@
                                         {% endif %}
                                     </div>
                                 </td>
+                                <td class="px-3 py-2 whitespace-nowrap">
+                                    {% if job.deleted %}
+                                    <button onclick="deleteJob('{{ job.unique_key }}', '{{ job.csv_source }}', false)" 
+                                            class="px-2 py-1 text-xs font-medium rounded border border-green-300 bg-green-50 text-green-700 hover:bg-green-100"
+                                            title="Restore job">
+                                        ↶ Restore
+                                    </button>
+                                    {% else %}
+                                    <button onclick="deleteJob('{{ job.unique_key }}', '{{ job.csv_source }}', true)" 
+                                            class="px-2 py-1 text-xs font-medium rounded border border-red-300 bg-white text-red-600 hover:bg-red-50"
+                                            title="Delete job">
+                                        🗑️ Delete
+                                    </button>
+                                    {% endif %}
+                                </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                                <td colspan="7" class="px-6 py-12 text-center text-gray-500">
                                     <div class="text-lg">No jobs found matching your filters.</div>
                                     <div class="mt-2">
                                         <a href="?" class="text-blue-600 hover:text-blue-800">Clear all filters</a>
@@ -312,6 +343,46 @@
             .catch(error => {
                 console.error('Error:', error);
                 alert('Error updating status: ' + error.message);
+            });
+        }
+
+        function deleteJob(uniqueKey, csvFile, shouldDelete) {
+            const action = shouldDelete ? 'delete' : 'restore';
+            console.log(`${action} job:`, {uniqueKey, csvFile});
+            
+            // Create form data
+            const formData = new FormData();
+            formData.append('unique_key', uniqueKey);
+            formData.append('csv_file', csvFile);
+            formData.append('deleted', shouldDelete ? 'True' : 'False');
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+            
+            fetch('/delete-job/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        console.error('Error data:', data);
+                        throw new Error(data.error || 'Server error');
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Success data:', data);
+                if (data.success) {
+                    // Reload the page to show updated status
+                    location.reload();
+                } else {
+                    alert(`Error ${action}ing job: ` + (data.error || 'Unknown error'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert(`Error ${action}ing job: ` + error.message);
             });
         }
     </script>

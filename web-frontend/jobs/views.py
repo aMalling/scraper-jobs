@@ -48,6 +48,7 @@ def load_jobs_from_csv():
                     'has_quickapply': row.get('has_quickapply', 'False') == 'True',
                     'is_paid_job': row.get('is_paid_job', 'False') == 'True',
                     'status': row.get('status', ''),  # Applied, Interested, or empty
+                    'deleted': row.get('deleted', 'False') == 'True',  # Soft delete flag
                     'csv_source': csv_file.name,  # Track which file this job came from
                     # Create a unique identifier for jobs without job_id
                     'unique_key': f"{row.get('job_title', '')}|{row.get('company_name', '')}|{row.get('published_date', '')}",
@@ -62,6 +63,11 @@ def load_jobs_from_csv():
 def filter_jobs(jobs, filters):
     """Filter jobs based on provided filters"""
     filtered = jobs
+    
+    # Filter deleted jobs by default (unless show_deleted is True)
+    show_deleted = filters.get('show_deleted', False)
+    if not show_deleted:
+        filtered = [job for job in filtered if not job.get('deleted', False)]
     
     # Search across all fields
     if filters.get('search'):
@@ -156,6 +162,7 @@ def job_list(request):
         'status': request.GET.get('status', 'all'),
         'date_from': request.GET.get('date_from', ''),
         'date_to': request.GET.get('date_to', ''),
+        'show_deleted': request.GET.get('show_deleted', 'false').lower() == 'true',
     }
     
     # Get sort parameters
@@ -250,6 +257,78 @@ def update_job_status(request):
         
         print(f"Successfully saved to CSV")
         return JsonResponse({'success': True, 'status': status})
+    
+    except Exception as e:
+        print(f"Error: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+@require_http_methods(["POST"])
+def delete_job(request):
+    """Soft delete a job by setting deleted flag to True"""
+    
+    unique_key = request.POST.get('unique_key')
+    csv_filename = request.POST.get('csv_file')
+    delete_flag = request.POST.get('deleted', 'True')  # 'True' to delete, 'False' to restore
+    
+    print(f"Received delete request - unique_key: {unique_key}, deleted: {delete_flag}, csv_file: {csv_filename}")
+    
+    if not unique_key or csv_filename is None:
+        return JsonResponse({'error': 'Missing required parameters'}, status=400)
+    
+    csv_path = Path(settings.CSV_DIR) / csv_filename
+    
+    if not csv_path.exists():
+        return JsonResponse({'error': f'CSV file not found: {csv_path}'}, status=404)
+    
+    # Parse unique key
+    try:
+        title, company, pub_date = unique_key.split('|')
+    except ValueError:
+        return JsonResponse({'error': 'Invalid unique_key format'}, status=400)
+    
+    # Read all rows from CSV
+    rows = []
+    fieldnames = []
+    updated = False
+    
+    try:
+        with open(csv_path, 'r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            fieldnames = reader.fieldnames
+            
+            # Add 'deleted' field if it doesn't exist
+            if 'deleted' not in fieldnames:
+                fieldnames = list(fieldnames) + ['deleted']
+            
+            for row in reader:
+                # Create unique key for this row
+                row_key = f"{row.get('job_title', '')}|{row.get('company_name', '')}|{row.get('published_date', '')}"
+                
+                # Update deleted flag for matching job
+                if row_key == unique_key:
+                    row['deleted'] = delete_flag
+                    updated = True
+                    action = "deleted" if delete_flag == 'True' else "restored"
+                    print(f"{action.capitalize()} job '{title}' at {company}")
+                # Ensure all rows have deleted field
+                elif 'deleted' not in row:
+                    row['deleted'] = 'False'
+                rows.append(row)
+        
+        if not updated:
+            return JsonResponse({'error': f'Job not found in CSV'}, status=404)
+        
+        # Write back to CSV
+        with open(csv_path, 'w', newline='', encoding='utf-8') as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+        
+        print(f"Successfully saved to CSV")
+        return JsonResponse({'success': True, 'deleted': delete_flag})
     
     except Exception as e:
         print(f"Error: {str(e)}")

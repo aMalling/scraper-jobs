@@ -140,113 +140,94 @@
 
             <!-- Job Listings Table -->
             <div class="bg-white shadow rounded-lg overflow-hidden">
-                <div class="px-4 py-5 sm:p-6">
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        <a href="?sort=keyword&order={% if sort_by == 'keyword' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
-                                           class="group inline-flex hover:text-gray-900">
-                                            Keyword
-                                            {% if sort_by == 'keyword' %}
-                                                <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
-                                            {% endif %}
-                                        </a>
-                                    </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Job Title
-                                    </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        <a href="?sort=company&order={% if sort_by == 'company' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
-                                           class="group inline-flex hover:text-gray-900">
-                                            Company
-                                            {% if sort_by == 'company' %}
-                                                <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
-                                            {% endif %}
-                                        </a>
-                                    </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        <a href="?sort=location&order={% if sort_by == 'location' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
-                                           class="group inline-flex hover:text-gray-900">
-                                            Location
-                                            {% if sort_by == 'location' %}
-                                                <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
-                                            {% endif %}
-                                        </a>
-                                    </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        <a href="?sort=date&order={% if sort_by == 'date' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
-                                           class="group inline-flex hover:text-gray-900">
-                                            Published
-                                            {% if sort_by == 'date' %}
-                                                <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
-                                            {% endif %}
-                                        </a>
-                                    </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Type
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody class="bg-white divide-y divide-gray-200">
-                                {% for job in jobs %}
-                                <tr class="hover:bg-gray-50">
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                            {{ job.keyword|upper }}
-                                        </span>
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        <div class="text-sm">
-                                            {% if job.job_url %}
-                                            <a href="{{ job.job_url }}" 
-                                               target="_blank"
-                                               class="font-medium text-blue-600 hover:text-blue-800 hover:underline">
-                                                {{ job.job_title }}
-                                            </a>
-                                            {% else %}
-                                            <span class="font-medium text-gray-900">{{ job.job_title }}</span>
-                                            {% endif %}
-                                            {% if job.description %}
-                                            <p class="mt-1 text-xs text-gray-500 line-clamp-2">{{ job.description|truncatewords:20 }}</p>
-                                            {% endif %}
-                                        </div>
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm text-gray-900">{{ job.company_name }}</div>
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                        {{ job.location }}
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                        {{ job.published_date }}
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        {% if job.is_paid_job %}
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                                            Paid
-                                        </span>
-                                        {% else %}
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                            Organic
-                                        </span>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-300">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider border-r border-gray-300">
+                                    <a href="?sort=keyword&order={% if sort_by == 'keyword' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
+                                       class="group inline-flex hover:text-gray-900">
+                                        Keyword
+                                        {% if sort_by == 'keyword' %}
+                                            <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
                                         {% endif %}
-                                    </td>
-                                </tr>
-                                {% empty %}
-                                <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center text-gray-500">
-                                        <div class="text-lg">No jobs found matching your filters.</div>
-                                        <div class="mt-2">
-                                            <a href="?" class="text-blue-600 hover:text-blue-800">Clear all filters</a>
-                                        </div>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
+                                    </a>
+                                </th>
+                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider border-r border-gray-300">
+                                    Job Title
+                                </th>
+                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider border-r border-gray-300">
+                                    <a href="?sort=company&order={% if sort_by == 'company' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
+                                       class="group inline-flex hover:text-gray-900">
+                                        Company
+                                        {% if sort_by == 'company' %}
+                                            <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
+                                        {% endif %}
+                                    </a>
+                                </th>
+                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider border-r border-gray-300">
+                                    <a href="?sort=location&order={% if sort_by == 'location' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
+                                       class="group inline-flex hover:text-gray-900">
+                                        Location
+                                        {% if sort_by == 'location' %}
+                                            <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
+                                        {% endif %}
+                                    </a>
+                                </th>
+                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                                    <a href="?sort=date&order={% if sort_by == 'date' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
+                                       class="group inline-flex hover:text-gray-900">
+                                        Published
+                                        {% if sort_by == 'date' %}
+                                            <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
+                                        {% endif %}
+                                    </a>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            {% for job in jobs %}
+                            <tr class="hover:bg-blue-50 transition-colors {% cycle 'bg-white' 'bg-gray-50' %}">
+                                <td class="px-3 py-2 whitespace-nowrap border-r border-gray-200">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                                        {{ job.keyword|upper }}
+                                    </span>
+                                </td>
+                                <td class="px-3 py-2 border-r border-gray-200">
+                                    <div class="text-sm">
+                                        {% if job.job_url %}
+                                        <a href="{{ job.job_url }}" 
+                                           target="_blank"
+                                           class="font-medium text-blue-600 hover:text-blue-800 hover:underline">
+                                            {{ job.job_title }}
+                                        </a>
+                                        {% else %}
+                                        <span class="font-medium text-gray-900">{{ job.job_title }}</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap border-r border-gray-200">
+                                    <div class="text-sm text-gray-900">{{ job.company_name }}</div>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-700 border-r border-gray-200">
+                                    {{ job.location }}
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-700">
+                                    {{ job.published_date }}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="px-6 py-12 text-center text-gray-500">
+                                    <div class="text-lg">No jobs found matching your filters.</div>
+                                    <div class="mt-2">
+                                        <a href="?" class="text-blue-600 hover:text-blue-800">Clear all filters</a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </main>

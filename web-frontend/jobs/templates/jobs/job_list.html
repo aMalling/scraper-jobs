@@ -220,27 +220,28 @@
                                     {{ job.published_date }}
                                 </td>
                                 <td class="px-3 py-2 whitespace-nowrap">
-                                    <div class="flex gap-1" id="status-{{ job.job_id }}">
+                                    <div class="flex gap-1" id="status-{{ job.unique_key|slice:':8' }}">
                                         {% if job.status == 'Applied' %}
-                                        <button onclick="updateStatus('{{ job.job_id }}', '', '{{ job.csv_source }}')" 
+                                        <button onclick="updateStatus('{{ job.unique_key }}', '', '{{ job.csv_source }}')" 
                                                 class="px-2 py-1 text-xs font-medium rounded bg-green-600 text-white hover:bg-green-700">
                                             ✓ Applied
                                         </button>
                                         {% elif job.status == 'Interested' %}
-                                        <button onclick="updateStatus('{{ job.job_id }}', '', '{{ job.csv_source }}')" 
-                                                class="px-2 py-1 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-700">
-                                            ★ Interested
+                                        <button onclick="updateStatus('{{ job.unique_key }}', '', '{{ job.csv_source }}')" 
+                                                class="px-2 py-1 text-xs font-medium rounded bg-red-600 text-white hover:bg-red-700"
+                                                title="Click to remove">
+                                            ❤️
                                         </button>
                                         {% else %}
-                                        <button onclick="updateStatus('{{ job.job_id }}', 'Applied', '{{ job.csv_source }}')" 
+                                        <button onclick="updateStatus('{{ job.unique_key }}', 'Applied', '{{ job.csv_source }}')" 
                                                 class="px-2 py-1 text-xs font-medium rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                                                 title="Mark as Applied">
                                             Applied
                                         </button>
-                                        <button onclick="updateStatus('{{ job.job_id }}', 'Interested', '{{ job.csv_source }}')" 
-                                                class="px-2 py-1 text-xs font-medium rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                        <button onclick="updateStatus('{{ job.unique_key }}', 'Interested', '{{ job.csv_source }}')" 
+                                                class="px-2 py-1 text-xs font-medium rounded border border-gray-300 bg-white text-gray-700 hover:bg-red-50 hover:text-red-600"
                                                 title="Mark as Interested">
-                                            Interested
+                                            🤍
                                         </button>
                                         {% endif %}
                                     </div>
@@ -273,12 +274,12 @@
     </div>
 
     <script>
-        function updateStatus(jobId, status, csvFile) {
-            console.log('Updating status:', {jobId, status, csvFile});
+        function updateStatus(uniqueKey, status, csvFile) {
+            console.log('Updating status:', {uniqueKey, status, csvFile});
             
             // Create form data
             const formData = new FormData();
-            formData.append('job_id', jobId);
+            formData.append('unique_key', uniqueKey);
             formData.append('status', status);
             formData.append('csv_file', csvFile);
             formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');

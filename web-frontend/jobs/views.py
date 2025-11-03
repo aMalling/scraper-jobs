@@ -48,6 +48,8 @@ def load_jobs_from_csv():
                         'is_paid_job': row.get('is_paid_job', 'False') == 'True',
                         'status': row.get('status', ''),  # Applied, Interested, or empty
                         'csv_source': csv_file.name,  # Track which file this job came from
+                        # Create a unique identifier for jobs without job_id
+                        'unique_key': f"{row.get('job_title', '')}|{row.get('company_name', '')}|{row.get('published_date', '')}",
                     }
                     jobs.append(job)
         except Exception as e:
@@ -185,15 +187,15 @@ def job_list(request):
 def update_job_status(request):
     """Update job status (Applied/Interested) in CSV file"""
     
-    job_id = request.POST.get('job_id')
+    unique_key = request.POST.get('unique_key')
     status = request.POST.get('status')
     csv_filename = request.POST.get('csv_file')
     
     # Debug logging
-    print(f"Received request - job_id: {job_id}, status: {status}, csv_file: {csv_filename}")
+    print(f"Received request - unique_key: {unique_key}, status: {status}, csv_file: {csv_filename}")
     
-    if not job_id or csv_filename is None:
-        return JsonResponse({'error': 'Missing required parameters', 'details': f'job_id={job_id}, csv_file={csv_filename}'}, status=400)
+    if not unique_key or csv_filename is None:
+        return JsonResponse({'error': 'Missing required parameters', 'details': f'unique_key={unique_key}, csv_file={csv_filename}'}, status=400)
     
     csv_path = Path(settings.CSV_DIR) / csv_filename
     
@@ -201,6 +203,12 @@ def update_job_status(request):
     
     if not csv_path.exists():
         return JsonResponse({'error': f'CSV file not found: {csv_path}'}, status=404)
+    
+    # Parse unique key
+    try:
+        title, company, pub_date = unique_key.split('|')
+    except ValueError:
+        return JsonResponse({'error': 'Invalid unique_key format'}, status=400)
     
     # Read all rows from CSV
     rows = []
@@ -217,18 +225,21 @@ def update_job_status(request):
                 fieldnames = list(fieldnames) + ['status']
             
             for row in reader:
+                # Create unique key for this row
+                row_key = f"{row.get('job_title', '')}|{row.get('company_name', '')}|{row.get('published_date', '')}"
+                
                 # Update status for matching job
-                if row.get('job_id') == job_id:
+                if row_key == unique_key:
                     row['status'] = status
                     updated = True
-                    print(f"Updated job {job_id} to status: {status}")
+                    print(f"Updated job '{title}' at {company} to status: {status}")
                 # Ensure all rows have status field
                 elif 'status' not in row:
                     row['status'] = ''
                 rows.append(row)
         
         if not updated:
-            return JsonResponse({'error': f'Job ID {job_id} not found in CSV'}, status=404)
+            return JsonResponse({'error': f'Job not found in CSV'}, status=404)
         
         # Write back to CSV
         with open(csv_path, 'w', newline='', encoding='utf-8') as f:

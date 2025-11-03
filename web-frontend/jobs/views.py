@@ -1,8 +1,10 @@
 import csv
 import os
 from datetime import datetime
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.conf import settings
+from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
 from pathlib import Path
 
 
@@ -44,6 +46,8 @@ def load_jobs_from_csv():
                         'rating_count': row.get('rating_count', ''),
                         'has_quickapply': row.get('has_quickapply', 'False') == 'True',
                         'is_paid_job': row.get('is_paid_job', 'False') == 'True',
+                        'status': row.get('status', ''),  # Applied, Interested, or empty
+                        'csv_source': csv_file.name,  # Track which file this job came from
                     }
                     jobs.append(job)
         except Exception as e:
@@ -86,6 +90,13 @@ def filter_jobs(jobs, filters):
     if filters.get('job_type') and filters['job_type'] != 'all':
         is_paid = filters['job_type'] == 'paid'
         filtered = [job for job in filtered if job['is_paid_job'] == is_paid]
+    
+    # Filter by status
+    if filters.get('status') and filters['status'] != 'all':
+        if filters['status'] == 'none':
+            filtered = [job for job in filtered if not job['status']]
+        else:
+            filtered = [job for job in filtered if job['status'] == filters['status']]
     
     # Filter by date range
     if filters.get('date_from'):
@@ -139,6 +150,7 @@ def job_list(request):
         'location': request.GET.get('location', ''),
         'company': request.GET.get('company', ''),
         'job_type': request.GET.get('job_type', 'all'),
+        'status': request.GET.get('status', 'all'),
         'date_from': request.GET.get('date_from', ''),
         'date_to': request.GET.get('date_to', ''),
     }
@@ -167,4 +179,69 @@ def job_list(request):
     }
     
     return render(request, 'jobs/job_list.html', context)
+
+
+@require_http_methods(["POST"])
+def update_job_status(request):
+    """Update job status (Applied/Interested) in CSV file"""
+    
+    job_id = request.POST.get('job_id')
+    status = request.POST.get('status')
+    csv_filename = request.POST.get('csv_file')
+    
+    # Debug logging
+    print(f"Received request - job_id: {job_id}, status: {status}, csv_file: {csv_filename}")
+    
+    if not job_id or csv_filename is None:
+        return JsonResponse({'error': 'Missing required parameters', 'details': f'job_id={job_id}, csv_file={csv_filename}'}, status=400)
+    
+    csv_path = Path(settings.CSV_DIR) / csv_filename
+    
+    print(f"CSV path: {csv_path}")
+    
+    if not csv_path.exists():
+        return JsonResponse({'error': f'CSV file not found: {csv_path}'}, status=404)
+    
+    # Read all rows from CSV
+    rows = []
+    fieldnames = []
+    updated = False
+    
+    try:
+        with open(csv_path, 'r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            fieldnames = reader.fieldnames
+            
+            # Add 'status' field if it doesn't exist
+            if 'status' not in fieldnames:
+                fieldnames = list(fieldnames) + ['status']
+            
+            for row in reader:
+                # Update status for matching job
+                if row.get('job_id') == job_id:
+                    row['status'] = status
+                    updated = True
+                    print(f"Updated job {job_id} to status: {status}")
+                # Ensure all rows have status field
+                elif 'status' not in row:
+                    row['status'] = ''
+                rows.append(row)
+        
+        if not updated:
+            return JsonResponse({'error': f'Job ID {job_id} not found in CSV'}, status=404)
+        
+        # Write back to CSV
+        with open(csv_path, 'w', newline='', encoding='utf-8') as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+        
+        print(f"Successfully saved to CSV")
+        return JsonResponse({'success': True, 'status': status})
+    
+    except Exception as e:
+        print(f"Error: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({'error': str(e)}, status=500)
 

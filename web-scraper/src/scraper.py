@@ -9,7 +9,7 @@ import os
 from urllib.parse import urljoin
 
 # searchKeyWordList = ("python", "php", "C#", ".net", "javascript", "vue", "react", "angular", "next", "nuxt")
-searchKeyWord = "python"
+searchKeyWord = "javascript"
 searchLocation = "danmark"
 BASE_URL = "https://www.jobindex.dk"
 MAX_PAGES = 100  # Number of pagination pages to scrape
@@ -297,6 +297,7 @@ def extract_data(html, scrape_full_details=True):
 def load_existing_jobs(csv_file):
     """Load existing jobs from CSV to check for duplicates"""
     existing_jobs = set()
+    existing_statuses = {}  # Track job statuses to preserve them
     
     if not os.path.exists(csv_file):
         return existing_jobs
@@ -313,6 +314,9 @@ def load_existing_jobs(csv_file):
                     row.get('description', '')[:200]  # First 200 chars of description
                 )
                 existing_jobs.add(key)
+                # Store status if job_id exists
+                if row.get('job_id'):
+                    existing_statuses[row.get('job_id')] = row.get('status', '')
     except Exception as e:
         print(f"Warning: Could not load existing jobs: {e}")
     
@@ -356,7 +360,7 @@ def save_jobs_to_csv(jobs, csv_file):
         'description', 'full_description', 'requirements', 
         'benefits', 'contact_info', 'salary_info',
         'rating_stars', 'rating_count', 
-        'has_quickapply', 'is_paid_job'
+        'has_quickapply', 'is_paid_job', 'status'
     ]
     
     # Append to CSV file

@@ -90,15 +90,16 @@
                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-4 py-2 border">
                             </div>
 
-                            <!-- Job Type Filter -->
+                            <!-- Status Filter -->
                             <div>
-                                <label for="job_type" class="block text-sm font-medium text-gray-700">Job Type</label>
-                                <select name="job_type" 
-                                        id="job_type"
+                                <label for="status" class="block text-sm font-medium text-gray-700">Status</label>
+                                <select name="status" 
+                                        id="status"
                                         class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-4 py-2 border">
-                                    <option value="all" {% if filters.job_type == 'all' %}selected{% endif %}>All Types</option>
-                                    <option value="paid" {% if filters.job_type == 'paid' %}selected{% endif %}>Paid/Sponsored</option>
-                                    <option value="organic" {% if filters.job_type == 'organic' %}selected{% endif %}>Organic</option>
+                                    <option value="all" {% if filters.status == 'all' %}selected{% endif %}>All Statuses</option>
+                                    <option value="none" {% if filters.status == 'none' %}selected{% endif %}>No Status</option>
+                                    <option value="Applied" {% if filters.status == 'Applied' %}selected{% endif %}>Applied</option>
+                                    <option value="Interested" {% if filters.status == 'Interested' %}selected{% endif %}>Interested</option>
                                 </select>
                             </div>
                         </div>
@@ -174,7 +175,7 @@
                                         {% endif %}
                                     </a>
                                 </th>
-                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider border-r border-gray-300">
                                     <a href="?sort=date&order={% if sort_by == 'date' and sort_order == 'asc' %}desc{% else %}asc{% endif %}{{ request.GET.urlencode }}" 
                                        class="group inline-flex hover:text-gray-900">
                                         Published
@@ -182,6 +183,9 @@
                                             <span class="ml-2">{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}</span>
                                         {% endif %}
                                     </a>
+                                </th>
+                                <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                                    Status
                                 </th>
                             </tr>
                         </thead>
@@ -212,13 +216,39 @@
                                 <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-700 border-r border-gray-200">
                                     {{ job.location }}
                                 </td>
-                                <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-700">
+                                <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-700 border-r border-gray-200">
                                     {{ job.published_date }}
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap">
+                                    <div class="flex gap-1" id="status-{{ job.job_id }}">
+                                        {% if job.status == 'Applied' %}
+                                        <button onclick="updateStatus('{{ job.job_id }}', '', '{{ job.csv_source }}')" 
+                                                class="px-2 py-1 text-xs font-medium rounded bg-green-600 text-white hover:bg-green-700">
+                                            ✓ Applied
+                                        </button>
+                                        {% elif job.status == 'Interested' %}
+                                        <button onclick="updateStatus('{{ job.job_id }}', '', '{{ job.csv_source }}')" 
+                                                class="px-2 py-1 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-700">
+                                            ★ Interested
+                                        </button>
+                                        {% else %}
+                                        <button onclick="updateStatus('{{ job.job_id }}', 'Applied', '{{ job.csv_source }}')" 
+                                                class="px-2 py-1 text-xs font-medium rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                                title="Mark as Applied">
+                                            Applied
+                                        </button>
+                                        <button onclick="updateStatus('{{ job.job_id }}', 'Interested', '{{ job.csv_source }}')" 
+                                                class="px-2 py-1 text-xs font-medium rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                                                title="Mark as Interested">
+                                            Interested
+                                        </button>
+                                        {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="5" class="px-6 py-12 text-center text-gray-500">
+                                <td colspan="6" class="px-6 py-12 text-center text-gray-500">
                                     <div class="text-lg">No jobs found matching your filters.</div>
                                     <div class="mt-2">
                                         <a href="?" class="text-blue-600 hover:text-blue-800">Clear all filters</a>
@@ -241,5 +271,48 @@
             </div>
         </footer>
     </div>
+
+    <script>
+        function updateStatus(jobId, status, csvFile) {
+            console.log('Updating status:', {jobId, status, csvFile});
+            
+            // Create form data
+            const formData = new FormData();
+            formData.append('job_id', jobId);
+            formData.append('status', status);
+            formData.append('csv_file', csvFile);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+            
+            console.log('Form data created');
+            
+            fetch('/update-status/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        console.error('Error data:', data);
+                        throw new Error(data.error || 'Server error');
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Success data:', data);
+                if (data.success) {
+                    // Reload the page to show updated status
+                    location.reload();
+                } else {
+                    alert('Error updating status: ' + (data.error || 'Unknown error'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error updating status: ' + error.message);
+            });
+        }
+    </script>
 </body>
 </html>

@@ -9,51 +9,52 @@ from pathlib import Path
 
 
 def load_jobs_from_csv():
-    """Load all jobs from CSV files in the parent directory"""
+    """Load all jobs from the combined CSV file"""
     jobs = []
     csv_dir = Path(settings.CSV_DIR)
     
-    # Find all CSV files matching pattern jobs_*.csv
-    csv_files = list(csv_dir.glob('jobs_*.csv'))
+    # Load from single combined CSV file
+    csv_file = csv_dir / 'jobs_danmark.csv'
     
-    for csv_file in csv_files:
-        # Extract keyword from filename (e.g., jobs_python_danmark.csv -> python)
-        filename = csv_file.stem  # Remove .csv extension
-        parts = filename.split('_')
-        keyword = parts[1] if len(parts) > 1 else 'unknown'
-        
-        try:
-            with open(csv_file, 'r', encoding='utf-8') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    job = {
-                        'keyword': keyword,
-                        'csv_file': csv_file.name,
-                        'job_id': row.get('job_id', ''),
-                        'job_title': row.get('job_title', ''),
-                        'company_name': row.get('company_name', ''),
-                        'location': row.get('location', ''),
-                        'job_url': row.get('job_url', ''),
-                        'company_url': row.get('company_url', ''),
-                        'published_date': row.get('published_date', ''),
-                        'description': row.get('description', ''),
-                        'full_description': row.get('full_description', ''),
-                        'requirements': row.get('requirements', ''),
-                        'benefits': row.get('benefits', ''),
-                        'contact_info': row.get('contact_info', ''),
-                        'salary_info': row.get('salary_info', ''),
-                        'rating_stars': row.get('rating_stars', '0'),
-                        'rating_count': row.get('rating_count', ''),
-                        'has_quickapply': row.get('has_quickapply', 'False') == 'True',
-                        'is_paid_job': row.get('is_paid_job', 'False') == 'True',
-                        'status': row.get('status', ''),  # Applied, Interested, or empty
-                        'csv_source': csv_file.name,  # Track which file this job came from
-                        # Create a unique identifier for jobs without job_id
-                        'unique_key': f"{row.get('job_title', '')}|{row.get('company_name', '')}|{row.get('published_date', '')}",
-                    }
-                    jobs.append(job)
-        except Exception as e:
-            print(f"Error reading {csv_file}: {e}")
+    if not csv_file.exists():
+        print(f"Warning: CSV file not found: {csv_file}")
+        return jobs
+    
+    try:
+        with open(csv_file, 'r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                # The keyword is now stored in the 'search_keyword' column
+                keyword = row.get('search_keyword', 'unknown')
+                
+                job = {
+                    'keyword': keyword,
+                    'csv_file': csv_file.name,
+                    'job_id': row.get('job_id', ''),
+                    'job_title': row.get('job_title', ''),
+                    'company_name': row.get('company_name', ''),
+                    'location': row.get('location', ''),
+                    'job_url': row.get('job_url', ''),
+                    'company_url': row.get('company_url', ''),
+                    'published_date': row.get('published_date', ''),
+                    'description': row.get('description', ''),
+                    'full_description': row.get('full_description', ''),
+                    'requirements': row.get('requirements', ''),
+                    'benefits': row.get('benefits', ''),
+                    'contact_info': row.get('contact_info', ''),
+                    'salary_info': row.get('salary_info', ''),
+                    'rating_stars': row.get('rating_stars', '0'),
+                    'rating_count': row.get('rating_count', ''),
+                    'has_quickapply': row.get('has_quickapply', 'False') == 'True',
+                    'is_paid_job': row.get('is_paid_job', 'False') == 'True',
+                    'status': row.get('status', ''),  # Applied, Interested, or empty
+                    'csv_source': csv_file.name,  # Track which file this job came from
+                    # Create a unique identifier for jobs without job_id
+                    'unique_key': f"{row.get('job_title', '')}|{row.get('company_name', '')}|{row.get('published_date', '')}",
+                }
+                jobs.append(job)
+    except Exception as e:
+        print(f"Error reading {csv_file}: {e}")
     
     return jobs
 

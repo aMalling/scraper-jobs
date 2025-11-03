@@ -6,13 +6,13 @@ import threading
 import re
 import csv
 import os
-from urllib.parse import urljoin
+from urllib.parse import urljoin, quote
 
-# searchKeyWordList = ("python", "php", "C#", ".net", "javascript", "vue", "react", "angular", "next", "nuxt")
-searchKeyWord = "javascript"
+searchKeyWordList = ["c#", ".net", "python", "php", "javascript", "vue", "react", "angular"]
 searchLocation = "danmark"
 BASE_URL = "https://www.jobindex.dk"
-MAX_PAGES = 100  # Number of pagination pages to scrape
+MAX_PAGES = 10  # Number of pagination pages to scrape per keyword
+COMBINED_CSV_FILE = f"jobs_{searchLocation}.csv"  # Single CSV file for all keywords
 
 class Loader:
     def __init__(self, message="Loading"):
@@ -360,7 +360,7 @@ def save_jobs_to_csv(jobs, csv_file):
         'description', 'full_description', 'requirements', 
         'benefits', 'contact_info', 'salary_info',
         'rating_stars', 'rating_count', 
-        'has_quickapply', 'is_paid_job', 'status'
+        'has_quickapply', 'is_paid_job', 'search_keyword', 'status'
     ]
     
     # Append to CSV file
@@ -381,9 +381,11 @@ def save_jobs_to_csv(jobs, csv_file):
     
     return len(new_jobs)
 
-def main(base_url, scrape_full_details, max_pages):
-    print(f"Searching for '{searchKeyWord}' jobs in {searchLocation}...")
-    print(f"Scraping up to {max_pages} pages\n")
+def main(keyword, base_url, scrape_full_details, max_pages):
+    print(f"\n{'='*80}")
+    print(f"Searching for '{keyword}' jobs in {searchLocation}...")
+    print(f"Scraping up to {max_pages} pages")
+    print(f"{'='*80}\n")
     
     all_jobs = []
     
@@ -397,7 +399,7 @@ def main(base_url, scrape_full_details, max_pages):
             separator = '&' if '?' in base_url else '?'
             url = f"{base_url}{separator}page={page_num}"
         
-        print(f"\n--- Scraping page {page_num}/{max_pages} ---")
+        print(f"--- Scraping page {page_num}/{max_pages} for '{keyword}' ---")
         print(f"URL: {url}\n")
         
         try:
@@ -405,8 +407,12 @@ def main(base_url, scrape_full_details, max_pages):
             jobs = extract_data(html, scrape_full_details=scrape_full_details)
             
             if not jobs:
-                print(f"No jobs found on page {page_num}. Stopping pagination.")
+                print(f"No jobs found on page {page_num}. Stopping pagination for '{keyword}'.")
                 break
+            
+            # Add keyword tag to each job
+            for job in jobs:
+                job['search_keyword'] = keyword
             
             all_jobs.extend(jobs)
             
@@ -415,42 +421,107 @@ def main(base_url, scrape_full_details, max_pages):
                 time.sleep(2)
                 
         except Exception as e:
-            print(f"Error scraping page {page_num}: {e}")
+            print(f"Error scraping page {page_num} for '{keyword}': {e}")
             break
     
     print(f"\n{'='*60}")
-    print(f"Total jobs scraped from {page_num} page(s): {len(all_jobs)}")
+    print(f"Total jobs scraped for '{keyword}' from {page_num} page(s): {len(all_jobs)}")
     print(f"{'='*60}\n")
     
-    # Print summary
-    for i, job in enumerate(all_jobs, 1):
-        print(f"--- Job {i} ---")
-        print(f"Job ID: {job['job_id']}")
-        print(f"Title: {job['job_title']}")
-        print(f"Company: {job['company_name']}")
-        print(f"Location: {job['location']}")
-        print(f"Published: {job['published_date']}")
-        print(f"Rating: {'⭐' * job['rating_stars']} ({job['rating_count']})")
-        print(f"QuickApply: {'Yes' if job['has_quickapply'] else 'No'}")
-        print(f"URL: {job['job_url']}")
-        
-        if job['full_description']:
-            print(f"Full Description: {job['full_description'][:300]}...")
-        else:
-            print(f"Description: {job['description'][:300]}..." if job['description'] else "No description")
-        print()
-    
-    # Save to CSV file with duplicate detection
-    csv_file = f"jobs_{searchKeyWord}_{searchLocation}.csv"
-    save_jobs_to_csv(all_jobs, csv_file)
+    return all_jobs
 
 if __name__ == "__main__":
-    base_url = f'https://www.jobindex.dk/jobsoegning/{searchLocation}?q={searchKeyWord}&sort=date'
-    
     # Configuration
     scrape_full_details = False  # Set to True to scrape individual job pages
     
-    main(base_url, scrape_full_details=scrape_full_details, max_pages=MAX_PAGES)
+    print(f"\n{'#'*80}")
+    print(f"# JOB SCRAPER - JobIndex.dk")
+    print(f"# Location: {searchLocation}")
+    print(f"# Keywords: {', '.join(searchKeyWordList)}")
+    print(f"# Max pages per keyword: {MAX_PAGES}")
+    print(f"# Output file: {COMBINED_CSV_FILE}")
+    print(f"{'#'*80}\n")
+    
+    all_jobs_combined = []
+    stats = {
+        'total_keywords': len(searchKeyWordList),
+        'successful_keywords': 0,
+        'failed_keywords': 0,
+        'total_jobs_scraped': 0,
+        'total_jobs_saved': 0,
+        'keyword_results': {}
+    }
+    
+    # Process each keyword
+    for idx, keyword in enumerate(searchKeyWordList, 1):
+        try:
+            print(f"\n{'*'*80}")
+            print(f"* Processing keyword {idx}/{len(searchKeyWordList)}: '{keyword}'")
+            print(f"{'*'*80}")
+            
+            # URL encode the keyword to handle special characters like C#
+            encoded_keyword = quote(keyword)
+            base_url = f'https://www.jobindex.dk/jobsoegning/{searchLocation}?q={encoded_keyword}&sort=date'
+            
+            # Scrape jobs for this keyword
+            jobs = main(keyword, base_url, scrape_full_details=scrape_full_details, max_pages=MAX_PAGES)
+            
+            # Track stats
+            stats['successful_keywords'] += 1
+            stats['total_jobs_scraped'] += len(jobs)
+            stats['keyword_results'][keyword] = {
+                'jobs_found': len(jobs),
+                'status': 'success'
+            }
+            
+            all_jobs_combined.extend(jobs)
+            
+            # Add delay between keywords to be polite
+            if idx < len(searchKeyWordList):
+                print(f"\n⏳ Waiting 3 seconds before next keyword...")
+                time.sleep(3)
+                
+        except Exception as e:
+            print(f"\n❌ ERROR: Failed to scrape keyword '{keyword}': {e}")
+            print(f"⏭️  Continuing with next keyword...\n")
+            stats['failed_keywords'] += 1
+            stats['keyword_results'][keyword] = {
+                'jobs_found': 0,
+                'status': 'failed',
+                'error': str(e)
+            }
+            continue
+    
+    # Save all jobs to single CSV file with global duplicate detection
+    print(f"\n{'='*80}")
+    print(f"SAVING RESULTS TO CSV")
+    print(f"{'='*80}\n")
+    
+    new_jobs_count = save_jobs_to_csv(all_jobs_combined, COMBINED_CSV_FILE)
+    stats['total_jobs_saved'] = new_jobs_count
+    
+    # Print final summary
+    print(f"\n{'#'*80}")
+    print(f"# SCRAPING COMPLETE - FINAL SUMMARY")
+    print(f"{'#'*80}")
+    print(f"\n📊 Overall Statistics:")
+    print(f"   • Total keywords processed: {stats['total_keywords']}")
+    print(f"   • Successful: {stats['successful_keywords']}")
+    print(f"   • Failed: {stats['failed_keywords']}")
+    print(f"   • Total jobs scraped: {stats['total_jobs_scraped']}")
+    print(f"   • New jobs saved: {stats['total_jobs_saved']}")
+    print(f"   • Output file: {COMBINED_CSV_FILE}")
+    
+    print(f"\n📋 Results by Keyword:")
+    for keyword, result in stats['keyword_results'].items():
+        status_icon = "✅" if result['status'] == 'success' else "❌"
+        print(f"   {status_icon} {keyword:15s} - {result['jobs_found']:3d} jobs", end="")
+        if result['status'] == 'failed':
+            print(f" (Error: {result.get('error', 'Unknown')})")
+        else:
+            print()
+    
+    print(f"\n{'#'*80}\n")
 
 
     # bugs to fix: C# is not a valid keyword because # is a special character in URLs.

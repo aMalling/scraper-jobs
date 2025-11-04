@@ -1,7 +1,5 @@
 nextstep:
 
--det virkede ikke som om jeg ændrede noget men nu virker frontenden ikke må kigge det efter med friske øjne. har prøvet at revert foandringerne der skete lige inde i tid men det virkede ikke så det er nok noget andet.
-
 - add an interface for the scraping on the webpage, so i can run the scraper from there, and a add and remove keywords.
 - make it posible to hoste the site
 - somehow make the scraping a cronjob run every day.
